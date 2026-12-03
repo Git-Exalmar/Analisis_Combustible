@@ -40,3 +40,18 @@ CREATE TABLE ml.ProcesoScoring (
     Error             nvarchar(2000) NULL
 );
 GO
+
+CREATE TABLE ml.CombustibleViaje (
+    IdViaje          int           NOT NULL PRIMARY KEY,
+    Embarcacion      varchar(50)   NOT NULL,
+    Zarpe            datetime2(0)  NOT NULL,
+    FinViaje         datetime2(0)  NOT NULL,
+    FuenteFin        varchar(10)   NOT NULL,
+    IdsFaena         varchar(200)  NOT NULL,   -- '58191,58245,58291,58334'
+    GalonesFaena     decimal(9,1)  NULL,       -- NULL = sin dato
+    FaenasConGalones tinyint       NOT NULL,
+    CalidadGalones   varchar(15)   NOT NULL,   -- ok | sin_dato | posible_copia | varias_faenas
+    FechaCarga       datetime2(0)  NOT NULL DEFAULT SYSDATETIME()
+);
+CREATE INDEX IX_CombustibleViaje_Emb ON ml.CombustibleViaje (Embarcacion, Zarpe)
+    INCLUDE (FinViaje, GalonesFaena, CalidadGalones);

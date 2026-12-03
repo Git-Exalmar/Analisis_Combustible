@@ -17,3 +17,5 @@ modelos/
 *.parquet
 .ipynb_checkpoints/
 Claude outputs/
+# Datos oceanográficos (no van al repositorio)
+*.nc

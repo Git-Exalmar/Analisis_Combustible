@@ -23,7 +23,7 @@ async function revisar() {
     const flota = await flotaActual();
     for (const res of clientes) enviar(res, 'flota', { proceso: proc, ...flota });
   } catch (e) {
-    for (const res of clientes) enviar(res, 'error', { mensaje: 'No se pudo consultar la base' });
+    for (const res of clientes) enviar(res, 'aviso', { mensaje: 'No se pudo consultar la base' });
     console.error('[sse]', e.message);
   }
 }
@@ -49,7 +49,7 @@ rutasStream.get('/', async (req, res) => {
   iniciarVigilante();
 
   // Al conectarse recibe el estado actual de inmediato, sin esperar al próximo proceso
-  try { enviar(res, 'flota', await flotaActual()); } catch { enviar(res, 'error', { mensaje: 'No se pudo consultar la base' }); }
+  try { enviar(res, 'flota', await flotaActual()); } catch { enviar(res, 'aviso', { mensaje: 'No se pudo consultar la base' }); }
 
   // Comentario cada 25 s para que proxies y balanceadores no corten la conexión por inactividad
   const latido = setInterval(() => res.write(': latido\n\n'), 25000);

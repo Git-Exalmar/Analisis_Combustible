@@ -8,7 +8,7 @@ Ojo: FechaHoraCala es la hora REGISTRADA de la cala, que en la práctica es su F
 (ver claude/ml-actividad-embarcaciones.md). Por eso se llama HoraRegistrada.
 """
 import pandas as pd
-
+import numpy as np
 
 def preparar(faenas: pd.DataFrame, calas: pd.DataFrame):
     """Tipos y nombres normalizados."""
@@ -149,3 +149,39 @@ def unir_solapados(viajes: pd.DataFrame, calas: pd.DataFrame):
     agg["NCalas"] = agg["NCalas"].fillna(0).astype(int)
     agg["DuracionH"] = (agg["FinViaje"] - agg["ZarpeCorregido"]).dt.total_seconds() / 3600
     return agg.drop(columns="IdsViajeOriginal"), c.reset_index(drop=True)
+
+def combustible_por_viaje(viajes: pd.DataFrame, faenas: pd.DataFrame) -> pd.DataFrame:
+    """Combustible que registra el radio operador, sumado por viaje (merge por IdFaena).
+
+    - Consumo = stock inicial − stock final.
+    - Las 'Espera en zona' vienen en 0: el consumo del viaje está en la faena que lo cierra.
+    - 0 o negativo = sin dato (no "no gastó").
+    - Posible copia: misma embarcación, mismos galones y mismo día del mes y hora de arribo
+      que una faena anterior (jun-2026 repite abr-2026).
+    """
+    f = faenas.dropna(subset=["IdFaena"]).copy()
+    f["IdFaena"] = f["IdFaena"].astype(int)
+    f["Galones"] = (f["GalonesStockInicial"] - f["GalonesStockFinal"]).astype(float)
+    f.loc[f["Galones"] <= 0, "Galones"] = np.nan
+    arribo = pd.to_datetime(f["FechaHoraArriboReal"], errors="coerce")
+    f["_firma"] = (f["Embarcacion"].astype(str).str.strip().str.upper() + "|"
+                   + arribo.dt.strftime("%d %H:%M") + "|" + f["Galones"].astype(str))
+    copia = f.sort_values("FechaHoraZarpe").duplicated("_firma").reindex(f.index)
+    f["PosibleCopia"] = copia & f["Galones"].notna() & arribo.notna()
+
+    # Un viaje tiene varias faenas: una fila por faena, se une por IdFaena y se suma por viaje
+    m = (viajes[["IdViaje", "IdsFaena"]].explode("IdsFaena")
+         .rename(columns={"IdsFaena": "IdFaena"}).dropna(subset=["IdFaena"])
+         .astype({"IdFaena": int})
+         .merge(f[["IdFaena", "Galones", "PosibleCopia"]], on="IdFaena", how="left", validate="many_to_one"))
+    g = m.groupby("IdViaje").agg(
+        GalonesFaena=("Galones", lambda s: s.sum(min_count=1)),
+        FaenasConGalones=("Galones", "count"),
+        PosibleCopia=("PosibleCopia", "any"),
+    )
+    v = viajes.merge(g, on="IdViaje", how="left")
+    v["FaenasConGalones"] = v["FaenasConGalones"].fillna(0).astype(int)
+    v["CalidadGalones"] = np.select(
+        [v["PosibleCopia"].fillna(False).astype(bool), v["FaenasConGalones"] == 0, v["FaenasConGalones"] > 1],
+        ["posible_copia", "sin_dato", "varias_faenas"], "ok")
+    return v.drop(columns="PosibleCopia")

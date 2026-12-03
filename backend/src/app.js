@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { consultar } from './db.js';
 import { rutasFlota } from './rutas/flota.js';
 import { rutasEmbarcaciones } from './rutas/embarcaciones.js';
+import { rutasCalidad } from './rutas/calidad.js';
 import { rutasStream, sseClientes } from './rutas/stream.js';
 import { ahoraPeru } from './servicios/tiempo.js';
 
@@ -24,6 +25,7 @@ app.get('/api/salud', async (req, res) => {
 
 app.use('/api/flota', rutasFlota);
 app.use('/api/embarcaciones', rutasEmbarcaciones);
+app.use('/api/calidad', rutasCalidad);
 app.use('/api/stream', rutasStream);
 
 app.use((req, res) => res.status(404).json({ error: `No existe ${req.method} ${req.path}` }));

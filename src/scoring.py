@@ -17,6 +17,8 @@ from src.puertos import distancia_puerto
 from src.variables import construir_variables
 
 UTC_OFFSET_PERU = -5   # Perú no cambia de horario; Azure (servidor y contenedor) trabaja en UTC
+KM_POR_MILLA = 1.852
+RADIO_PUERTO_MN = 3    # regla de negocio: "al garete" a 3 mn o menos de un puerto es estar en puerto
 
 COLUMNAS_TABLA = {   # columna del DataFrame -> columna de ml.ActividadEmbarcacion
     "ep": "Embarcacion", "fecha": "FechaRegistro", "Latitud": "Latitud", "Longitud": "Longitud",
@@ -63,10 +65,24 @@ def puntuar(tel: pd.DataFrame, paquete: dict, ahora: dt.datetime | None = None) 
         res[f"P_{c}"] = proba[:, i]
     res["Actividad"] = clases[proba.argmax(axis=1)]
     res["Probabilidad"] = proba.max(axis=1)
+    aplicar_reglas(res)
     res["TipoEtiqueta"] = "provisional"
     res["VersionModelo"] = paquete["version"]
     res["FechaProceso"] = ahora or ahora_peru()
     return res.reset_index(drop=True)
+
+
+def aplicar_reglas(res: pd.DataFrame) -> pd.DataFrame:
+    """Reglas de negocio sobre la predicción del modelo (las probabilidades P_* no se tocan).
+
+    Al garete a RADIO_PUERTO_MN millas o menos de un puerto -> puerto (descargas en chata, fondeo).
+    Solo cambia "al garete" (clave 'espera'): ida, retorno y las demás actividades se respetan.
+    La probabilidad pasa a ser P(espera) + P(puerto): la confianza de que está detenida ahí.
+    """
+    regla = (res["Actividad"] == "espera") & (res["DistPuertoKm"] <= RADIO_PUERTO_MN * KM_POR_MILLA)
+    res.loc[regla, "Probabilidad"] = res.loc[regla, "P_espera"] + res.loc[regla, "P_puerto"]
+    res.loc[regla, "Actividad"] = "puerto"
+    return res
 
 
 def ultimo_por_embarcacion(res: pd.DataFrame, ahora: dt.datetime) -> pd.DataFrame:

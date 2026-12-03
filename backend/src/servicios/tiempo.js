@@ -17,6 +17,9 @@ export function fechaValida(texto, nombre) {
     e.status = 400;
     throw e;
   }
+  // SQL Server solo reconoce el formato ISO completo: se completa a AAAA-MM-DDTHH:MM:SS
+  if (texto.length === 10) return `${texto}T00:00:00`;
+  if (texto.length === 16) return `${texto}:00`;
   return texto;
 }
 
