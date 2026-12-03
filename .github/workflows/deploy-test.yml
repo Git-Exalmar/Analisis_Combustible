@@ -1,0 +1,71 @@
+# Despliegue del ambiente TEST en Azure App Service.
+# Se ejecuta al fusionar en la rama `test` (o a mano desde la pestaña Actions).
+# Construye dos imágenes, las sube al registro (ACR) y actualiza las dos Web Apps:
+#   - flota-panel:   API Node + panel React (Dockerfile.panel)
+#   - flota-scoring: proceso de scoring cada 5 min (Dockerfile.scoring)
+# Los valores los crea TI en GitHub > Settings > Environments > test (ver docs/despliegue-test.md).
+name: Desplegar TEST
+
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # inicio de sesión en Azure sin contraseña (OIDC)
+
+concurrency:
+  group: desplegar-test
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    environment: test
+    env:
+      REGISTRO: ${{ vars.ACR_SERVIDOR }}       # p. ej. regflotacombustible.azurecr.io
+      ETIQUETA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pruebas de la API
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm test
+        working-directory: backend
+
+      - name: Iniciar sesión en Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en el registro de imágenes
+        run: az acr login --name "${REGISTRO%%.*}"
+
+      - name: Construir y subir las imágenes
+        run: |
+          docker build -f Dockerfile.panel --build-arg MODO=test -t "$REGISTRO/flota-panel:$ETIQUETA" .
+          docker build -f Dockerfile.scoring -t "$REGISTRO/flota-scoring:$ETIQUETA" .
+          docker push "$REGISTRO/flota-panel:$ETIQUETA"
+          docker push "$REGISTRO/flota-scoring:$ETIQUETA"
+
+      - name: Actualizar las Web Apps
+        run: |
+          az webapp config container set -g "${{ vars.AZ_GRUPO }}" -n "${{ vars.APP_PANEL }}" \
+            --container-image-name "$REGISTRO/flota-panel:$ETIQUETA"
+          az webapp config container set -g "${{ vars.AZ_GRUPO }}" -n "${{ vars.APP_SCORING }}" \
+            --container-image-name "$REGISTRO/flota-scoring:$ETIQUETA"
+
+      - name: Verificar que la API responde
+        run: |
+          for i in $(seq 1 20); do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' "https://${{ vars.APP_PANEL }}.azurewebsites.net/api/salud" || true)
+            # 401/302 = responde, pero pide iniciar sesión con la cuenta de Exalmar (correcto)
+            if [ "$codigo" = "200" ] || [ "$codigo" = "401" ] || [ "$codigo" = "302" ]; then echo "Responde ($codigo)"; exit 0; fi
+            echo "Intento $i: $codigo"; sleep 15
+          done
+          echo "La API no respondió en 5 min"; exit 1

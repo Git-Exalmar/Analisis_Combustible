@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { consultar } from './db.js';
 import { rutasFlota } from './rutas/flota.js';
@@ -27,6 +29,19 @@ app.use('/api/flota', rutasFlota);
 app.use('/api/embarcaciones', rutasEmbarcaciones);
 app.use('/api/calidad', rutasCalidad);
 app.use('/api/stream', rutasStream);
+
+// Panel React compilado: en el contenedor queda en backend/public (Dockerfile.panel).
+// En local no existe esa carpeta y el panel se sirve con Vite (npm run dev).
+const DIR_PANEL = fileURLToPath(new URL('../public/', import.meta.url));
+if (existsSync(DIR_PANEL)) {
+  // Los archivos de assets/ llevan un hash en el nombre: se pueden guardar en caché
+  app.use(express.static(DIR_PANEL, { index: false, maxAge: '7d' }));
+  // Cualquier ruta que no sea de la API abre el panel (React Router decide qué vista mostrar)
+  app.get(/^(?!\/api(\/|$)).*/, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(`${DIR_PANEL}index.html`);
+  });
+}
 
 app.use((req, res) => res.status(404).json({ error: `No existe ${req.method} ${req.path}` }));
 

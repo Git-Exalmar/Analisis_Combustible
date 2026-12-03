@@ -1,0 +1,28 @@
+# Proceso de scoring: clasifica la telemetría reciente cada INTERVALO_MIN minutos y escribe en ml.ActividadEmbarcacion.
+# Construir desde la raíz del repositorio:
+#   docker build -f Dockerfile.scoring -t flota-scoring .
+# Misma versión de Python y librerías con las que se entrenó el modelo (requirements-scoring.txt).
+FROM python:3.14.3-slim-bookworm
+WORKDIR /app
+
+# ODBC Driver 18 para SQL Server (Debian usa HTTPS para no chocar con proxies)
+RUN sed -i 's/http:/https:/g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends curl gnupg2 unixodbc \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+    && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list -o /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements-scoring.txt .
+RUN pip install --no-cache-dir -r requirements-scoring.txt
+
+COPY src ./src
+COPY scripts ./scripts
+COPY sql ./sql
+COPY modelos/actividad_v1.joblib ./modelos/
+
+RUN useradd --create-home scoring && chown -R scoring /app
+USER scoring
+ENV PYTHONUNBUFFERED=1 PORT=8000 INTERVALO_MIN=5
+EXPOSE 8000
+CMD ["python", "-m", "scripts.servicio_scoring"]

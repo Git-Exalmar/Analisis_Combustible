@@ -1,0 +1,10 @@
+# Solo lo que necesita el scoring en el servidor (requirements.txt trae además Streamlit y gráficos).
+# Mismas versiones con las que se entrenó actividad_v1.joblib: cambiarlas obliga a revisar la paridad.
+pandas==2.3.3
+numpy==2.4.2
+scipy==1.16.3
+scikit-learn==1.8.0
+joblib==1.5.3
+pyodbc==5.3.0
+python-dotenv==1.2.2
+pyarrow==23.0.1
