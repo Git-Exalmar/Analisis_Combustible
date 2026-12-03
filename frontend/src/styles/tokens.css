@@ -1,0 +1,101 @@
+/* Tokens de color. Claro = estándar EXA-017. Oscuro = mismos tonos re-escalonados
+   para el fondo #0F1B27 y validados (luminosidad, daltonismo, contraste ≥ 3:1). */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #f2f5f8;
+  --surface: #ffffff;
+  --surface-2: #f7f9fb;
+  --line: #dfe5ec;
+  --line-soft: #eef2f6;
+  --ink: #1f2a37;
+  --ink-2: #4a5868;
+  --ink-3: #5e6b78;
+  --brand: #0065ac;
+  --brand-strong: #00579a;
+  --focus: #0065ac;
+
+  /* Actividades (slots 1–4 del estándar) */
+  --c-nav: #0065ac;
+  --c-busq: #f08300;
+  --c-cala: #00a29b;
+  --c-esp: #c62828;    /* al garete: rojo (oscuro y distinto del naranja de búsqueda) */
+  --c-puerto: #dfe5ec;
+  --c-ret: #5b9bd5;    /* retorno: misma familia que la ida, más claro */
+  --c-trans: #8fd3cd;  /* entrada y salida de cala: rayas de la cala con este tono */
+  --c-port: #8f9dac;   /* puerto en la bitácora (visible sobre el carril) */
+  --on-ret: #1f2a37;
+  --on-trans: #1f2a37;
+  --on-nav: #ffffff;
+  --on-busq: #1f2a37;
+  --on-cala: #1f2a37;
+  --on-esp: #ffffff;
+
+  /* Estado: siempre con ícono y texto */
+  --good: #1b7a3d;
+  --warn: #a05f00;
+  --serious: #c1440e;
+  --critical: #b3261e;
+  --warn-bg: #fff4e5;
+
+  /* Secuencial (magnitud): de menor a mayor */
+  --seq-0: #ffffff;
+  --seq-1: #8ab4dc;
+  --seq-2: #5892c5;
+  --seq-3: #00579a;
+  --seq-4: #00365f;
+  --on-seq-dark: #ffffff;
+
+  /* Mapa */
+  --sea: #eaf3fa;
+  --land: #f2f5f8;
+  --coast: #c9d3de;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0b1520;
+  --surface: #0f1b27;
+  --surface-2: #132131;
+  --line: #22344a;
+  --line-soft: #1a2a3b;
+  --ink: #e6edf4;
+  --ink-2: #a7b6c6;
+  --ink-3: #8a9bae;
+  --brand: #6aa8e8;
+  --brand-strong: #8dbdee;
+  --focus: #6aa8e8;
+
+  --c-nav: #4b93de;
+  --c-busq: #d8781c;
+  --c-cala: #18a79e;
+  --c-esp: #cf3f5a;
+  --c-puerto: #22344a;
+  --c-ret: #a3c8ef;
+  --c-trans: #7fd3cc;
+  --c-port: #4a5f78;
+  --on-ret: #0b1520;
+  --on-trans: #0b1520;
+  --on-nav: #0b1520;
+  --on-busq: #0b1520;
+  --on-cala: #0b1520;
+  --on-esp: #0b1520;
+
+  --good: #5cc27f;
+  --warn: #e3a43c;
+  --serious: #f08a5d;
+  --critical: #f07167;
+  --warn-bg: #2a2214;
+
+  /* En oscuro la magnitud crece hacia lo claro */
+  --seq-0: #0f1b27;
+  --seq-1: #1e3a5c;
+  --seq-2: #2b5c8f;
+  --seq-3: #4f8fd0;
+  --seq-4: #a9cdf2;
+  --on-seq-dark: #0b1520;
+
+  --sea: #0d2236;
+  --land: #1a2a3b;
+  --coast: #2f4660;
+}
