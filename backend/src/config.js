@@ -19,6 +19,7 @@ export const config = {
     user: obligatoria('DB_USER'),
     password: obligatoria('DB_PASS'),
     options: { encrypt: true, trustServerCertificate: false },
+    requestTimeout: 60000, // 60 s: el resumen recorre muchos registros
     pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
   }),
 };
