@@ -6,6 +6,7 @@ SELECT
     pd.NumeroCalas, pd.FechaHoraPrimeraCala, pd.FechaHoraUltimaCala,
     pd.FechaHoraArriboEstimado, pd.FechaHoraArriboReal,
     pd.FechaHoraInicioDescarga, pd.FechaHoraFinDescarga, pd.HorasDescarga
+        , pd.GalonesStockInicial, pd.GalonesStockFinal, pd.GalonesDespachado
 FROM BD_DWH_SILVER.FAENAS.[Fact_Faenas]  pd
 INNER JOIN BD_DWH_SILVER.FAENAS.Dim_Embarcacion  e ON pd.IND_IdEmbarcacion = e.IdEmbarcacion
 WHERE pd.FechaHoraZarpe >= '2025-01-01'

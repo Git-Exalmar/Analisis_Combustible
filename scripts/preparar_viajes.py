@@ -6,7 +6,7 @@ Uso (desde la raíz del proyecto, después de extraer_datos):
 import pandas as pd
 
 from src.config import DIR_DATA_PROC, DIR_DATA_RAW
-from src.faenas import construir_viajes, unir_solapados
+from src.faenas import construir_viajes, unir_solapados, combustible_por_viaje
 
 
 def main() -> None:
@@ -16,6 +16,8 @@ def main() -> None:
 
     viajes, calas_v, obs = construir_viajes(faenas, calas)
     viajes_ok, calas_ok = unir_solapados(viajes, calas_v)
+    viajes_ok = combustible_por_viaje(viajes_ok, faenas)
+    print(viajes_ok["CalidadGalones"].value_counts().to_string())
     unidos = int(viajes["Valido"].sum()) - len(viajes_ok)
     obs.loc[len(obs)] = ["viajes solapados unidos (cortes a medianoche)", unidos]
 
