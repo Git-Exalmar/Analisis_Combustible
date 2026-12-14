@@ -13,6 +13,8 @@ export const config = {
   limiteSinDatosMin: Number(process.env.LIMITE_SIN_DATOS_MIN ?? 60),
   intervaloSseSeg: Number(process.env.INTERVALO_SSE_SEG ?? 30),
   ahoraFijo: process.env.AHORA_FIJO || null,
+  // Horas sin telemetría nueva a partir de las cuales el panel se ubica en el último dato disponible
+  horasSinDatosEnVivo: Number(process.env.HORAS_SIN_DATOS_EN_VIVO ?? 6),
   db: () => ({
     server: obligatoria('DB_SERVER'),
     database: process.env.DB_NAME ?? 'BD_TEL_FLOTA_PRD',

@@ -9,7 +9,7 @@ import datetime as dt
 
 from src.config import RAIZ
 from src.scoring import (ahora_peru, cargar_paquete, leer_telemetria_reciente, puntuar,
-                         ultimo_por_embarcacion, escribir_sql, registrar_proceso)
+                         ultimo_por_embarcacion, escribir_sql, registrar_proceso, ultima_fecha_escrita)
 
 
 def main():
@@ -27,12 +27,28 @@ def main():
     print(f"[{inicio:%Y-%m-%d %H:%M}] modelo {paquete['version']} · historia {paquete['horas_historia']} h")
     try:
         tel = leer_telemetria_reciente(paquete["horas_historia"], inicio)
-        res = puntuar(tel, paquete, inicio)
+        res = puntuar(tel, paquete, inicio) if not tel.empty else tel
+        if res.empty:
+            # Fuera de temporada o si Perú Controls deja de enviar: no es un error, se registra y se espera
+            print(f"Sin telemetría para clasificar en las últimas {paquete['horas_historia']} h "
+                  f"(leídos: {len(tel):,}). No se escribe nada.")
+            if a.destino == "sql":
+                registrar_proceso(Inicio=inicio_real, Fin=ahora_peru(), RegistrosLeidos=len(tel), RegistrosEscritos=0,
+                                  VersionModelo=paquete["version"], Estado="sin_datos")
+            return
         desde = inicio - dt.timedelta(hours=a.horas_escribir)
+        if a.destino == "sql":
+            # Si hubo un corte (proveedor sin enviar, servicio detenido), se escribe desde el último dato
+            # ya clasificado, hasta toda la historia leída (120 h). Cortes más largos: scripts.backfill.
+            ultima = ultima_fecha_escrita()
+            if ultima is None or ultima < desde:
+                desde = max(ultima or dt.datetime.min, inicio - dt.timedelta(hours=paquete["horas_historia"]))
+                print(f"Poniéndose al día: se escribe desde {desde:%Y-%m-%d %H:%M} (último dato clasificado: "
+                      f"{ultima:%Y-%m-%d %H:%M})" if ultima else "Tabla vacía: se escribe toda la historia leída")
         nuevos = res[res["fecha"] >= desde]
         ret = ultimo_por_embarcacion(res, inicio)
 
-        print(f"Leídos: {len(tel):,} · puntuados: {len(res):,} · a escribir (últimas {a.horas_escribir:g} h): {len(nuevos):,}")
+        print(f"Leídos: {len(tel):,} · puntuados: {len(res):,} · a escribir (desde {desde:%Y-%m-%d %H:%M}): {len(nuevos):,}")
         print("\nÚltimo registro por embarcación (minutos desde el último dato):")
         print(ret.round({"MinDesdeUltimo": 0}).to_string())
         print("\nActividad actual (último registro de cada embarcación):")

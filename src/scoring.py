@@ -50,10 +50,18 @@ def leer_telemetria_reciente(horas: float, ahora: dt.datetime | None = None) -> 
                            params=[desde, hasta, desde, hasta])
 
 
+def ultima_fecha_escrita(fuente="telemetria") -> dt.datetime | None:
+    """Fecha del último registro ya clasificado en ml.ActividadEmbarcacion (None si la tabla está vacía)."""
+    with pyodbc.connect(cadena_conexion(fuente)) as conn:
+        return conn.execute("SELECT MAX(FechaRegistro) FROM ml.ActividadEmbarcacion").fetchone()[0]
+
+
 def puntuar(tel: pd.DataFrame, paquete: dict, ahora: dt.datetime | None = None) -> pd.DataFrame:
     t = limpiar_telemetria(tel)
     t = distancia_puerto(t, paquete["puertos"])
     t = construir_variables(t)
+    if t.empty:  # nada que clasificar (sin telemetría o todo descartado por la limpieza)
+        return pd.DataFrame()
 
     modelo = paquete["modelo"]
     proba = modelo.predict_proba(t[paquete["variables"]])

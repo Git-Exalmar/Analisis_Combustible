@@ -18,6 +18,8 @@ function IconoTema({ oscuro }) {
   );
 }
 
+const AMBIENTE = import.meta.env.VITE_AMBIENTE ?? 'DESARROLLO';
+
 export default function Layout() {
   const { tema, alternar } = useTheme();
   const { pathname } = useLocation();
@@ -30,6 +32,7 @@ export default function Layout() {
         <div className="logo-slot" role="img" aria-label="Logotipo de Exalmar (marcador)">[Logotipo]</div>
         <h1 className="app-title">Actividad de flota: {actual.titulo.toLowerCase()}</h1>
         <div className="app-meta">
+          {AMBIENTE !== 'PRODUCCION' && <span className="tag-warn">● Ambiente {AMBIENTE}</span>}
           {!actual.real && <span className="tag-warn">● Datos de ejemplo</span>}
           <button type="button" className="theme-toggle" onClick={alternar} aria-pressed={oscuro}>
             <IconoTema oscuro={oscuro} />

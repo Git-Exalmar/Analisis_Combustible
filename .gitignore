@@ -13,9 +13,10 @@ node_modules/
 
 # Datos y modelos generados localmente
 data/
-modelos/
+modelos/*
+!modelos/actividad_v1.joblib
 *.parquet
 .ipynb_checkpoints/
 Claude outputs/
-# Datos oceanogr·ficos (no van al repositorio)
+# Datos oceanogr√°ficos (no van al repositorio)
 *.nc
