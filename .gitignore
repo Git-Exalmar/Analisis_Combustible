@@ -6,6 +6,17 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+node_modules/
 
 # Editor
 .vscode/
+
+# Datos y modelos generados localmente
+data/
+modelos/*
+!modelos/actividad_v1.joblib
+*.parquet
+.ipynb_checkpoints/
+Claude outputs/
+# Datos oceanográficos (no van al repositorio)
+*.nc

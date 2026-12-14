@@ -1,0 +1,15 @@
+# Lo que NO entra a las imágenes
+.git
+.github
+**/node_modules
+**/.env
+frontend/dist
+backend/public
+data
+notebooks
+modelos_navales
+Claude outputs
+*.nc
+*.parquet
+**/__pycache__
+.venv
