@@ -65,6 +65,9 @@ export default function EnVivo() {
   const barra = (
     <div className="vivo-barra" role="status">
       <span className={`vivo-conexion ${conexion}`}>{TEXTO_CONEXION[conexion]}</span>
+      {datos?.modo === 'ultimo_dato' && (
+        <span className="tag-warn">● Sin datos en vivo: se muestra el último dato disponible ({corta(datos.ultimoDato)})</span>
+      )}
       {ahora && <span>Hora de referencia: {corta(ahora)}</span>}
       {recibido && <span>Recibido a las {recibido.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</span>}
     </div>

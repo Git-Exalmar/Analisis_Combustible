@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { consultar } from '../db.js';
-import { ahoraPeru, fechaValida, sumarHoras } from '../servicios/tiempo.js';
+import { fechaValida, sumarHoras } from '../servicios/tiempo.js';
+import { horaReferencia } from '../servicios/referencia.js';
 import { armarResumen, armarSegmentos, estadoActual } from '../servicios/actividad.js';
 
 export const rutasFlota = Router();
 
 /** Estado actual de cada embarcación. */
 export async function flotaActual() {
-  const ahora = ahoraPeru();
+  const { ahora, modo, ultimoDato } = await horaReferencia();
   const filas = await consultar('flota_actual.sql', { ahora });
-  return { ahora, embarcaciones: filas.map(estadoActual) };
+  return { ahora, modo, ultimoDato, embarcaciones: filas.map(estadoActual) };
 }
 
 // GET /api/flota/actual
@@ -20,7 +21,7 @@ rutasFlota.get('/actual', async (req, res, next) => {
 // GET /api/flota/bitacora?desde=2026-04-20&hasta=2026-04-25   (por defecto: últimas 120 h)
 rutasFlota.get('/bitacora', async (req, res, next) => {
   try {
-    const hasta = req.query.hasta ? fechaValida(req.query.hasta, 'hasta') : ahoraPeru();
+    const hasta = req.query.hasta ? fechaValida(req.query.hasta, 'hasta') : (await horaReferencia()).ahora;
     const desde = req.query.desde ? fechaValida(req.query.desde, 'desde') : sumarHoras(hasta, -120);
     const filas = await consultar('bitacora.sql', { desde, hasta });
     res.json({ desde, hasta, embarcaciones: armarSegmentos(filas) });
@@ -31,7 +32,7 @@ rutasFlota.get('/bitacora', async (req, res, next) => {
 rutasFlota.get('/trazas', async (req, res, next) => {
   try {
     const horas = Math.min(Math.max(Number(req.query.horas) || 12, 1), 72);
-    const hasta = ahoraPeru();
+    const hasta = (await horaReferencia()).ahora;
     const desde = sumarHoras(hasta, -horas);
     const filas = await consultar('trazas.sql', { desde, hasta });
     const porEp = new Map();
@@ -49,14 +50,14 @@ rutasFlota.get('/trazas', async (req, res, next) => {
 rutasFlota.get('/rango', async (req, res, next) => {
   try {
     const [r] = await consultar('rango.sql');
-    res.json({ ...r, ahora: ahoraPeru() });
+    res.json({ ...r, ...(await horaReferencia()) });
   } catch (e) { next(e); }
 });
 
 // GET /api/flota/resumen?desde=2026-04-01&hasta=2026-07-31   (horas, combustible y calas por embarcación)
 rutasFlota.get('/resumen', async (req, res, next) => {
   try {
-    const hasta = req.query.hasta ? fechaValida(req.query.hasta, 'hasta') : ahoraPeru();
+    const hasta = req.query.hasta ? fechaValida(req.query.hasta, 'hasta') : (await horaReferencia()).ahora;
     const desde = req.query.desde ? fechaValida(req.query.desde, 'desde') : sumarHoras(hasta, -30 * 24);
     // Máximo 6 meses (186 días): periodos más largos hacen la consulta demasiado lenta
     if (Date.parse(`${hasta}Z`) - Date.parse(`${desde}Z`) > 186 * 24 * 3600e3) {

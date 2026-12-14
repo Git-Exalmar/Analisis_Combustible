@@ -43,7 +43,7 @@ def correr():
         ok = r.returncode == 0
         # En el log solo lo útil: las líneas de resumen si salió bien; el error si falló
         lineas = (r.stdout if ok else (r.stderr or r.stdout)).strip().splitlines()
-        detalle = "\n".join(l for l in lineas if l.startswith(("[", "Leídos", "Escritos"))) if ok else "\n".join(lineas[-15:])
+        detalle = "\n".join(l for l in lineas if l.startswith(("[", "Leídos", "Escritos", "Sin telemetría", "Poniéndose al día"))) if ok else "\n".join(lineas[-15:])
     except subprocess.TimeoutExpired:
         ok, detalle = False, f"La corrida pasó de {LIMITE_SEG / 60:g} min y se canceló"
     seg = time.monotonic() - t0

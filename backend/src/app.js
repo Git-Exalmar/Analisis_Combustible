@@ -8,7 +8,7 @@ import { rutasFlota } from './rutas/flota.js';
 import { rutasEmbarcaciones } from './rutas/embarcaciones.js';
 import { rutasCalidad } from './rutas/calidad.js';
 import { rutasStream, sseClientes } from './rutas/stream.js';
-import { ahoraPeru } from './servicios/tiempo.js';
+import { horaReferencia } from './servicios/referencia.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -19,7 +19,7 @@ app.use(express.json());
 app.get('/api/salud', async (req, res) => {
   try {
     const [proceso] = await consultar('ultimo_proceso.sql');
-    res.json({ ok: true, ahora: ahoraPeru(), modoDemo: Boolean(config.ahoraFijo), ultimoProceso: proceso ?? null, clientesSse: sseClientes() });
+    res.json({ ok: true, ...(await horaReferencia()), ultimoProceso: proceso ?? null, clientesSse: sseClientes() });
   } catch (e) {
     res.status(503).json({ ok: false, error: 'Sin conexión a la base' });
   }
