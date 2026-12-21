@@ -1,9 +1,10 @@
-# Despliegue del ambiente TEST en Azure App Service.
+# Despliegue del ambiente TEST en Azure Container Instances (mismo camino que el panel viejo de Streamlit).
 # Se ejecuta al fusionar en la rama `test` (o a mano desde la pestaña Actions).
-# Construye dos imágenes, las sube al registro (ACR) y actualiza las dos Web Apps:
-#   - flota-panel:   API Node + panel React (Dockerfile.panel)
-#   - flota-scoring: proceso de scoring cada 5 min (Dockerfile.scoring)
-# Los valores los crea TI en GitHub > Settings > Environments > test (ver docs/despliegue-test.md).
+# Construye dos imágenes, las sube al registro (ACR) y crea/actualiza dos contenedores en la subred de la flota:
+#   - contenedor-flota-panel-test:   API Node + panel React, puerto 8080 (Dockerfile.panel)
+#   - contenedor-flota-scoring-test: scoring cada 5 min, sin acceso público (Dockerfile.scoring)
+# Usa los mismos secretos del repositorio que deploy.yml (no se crea ninguno nuevo).
+# El acceso de usuarios (IP pública restringida) lo administra TI delante del contenedor.
 name: Desplegar TEST
 
 on:
@@ -13,19 +14,23 @@ on:
 
 permissions:
   contents: read
-  id-token: write   # inicio de sesión en Azure sin contraseña (OIDC)
 
 concurrency:
   group: desplegar-test
   cancel-in-progress: false
 
+env:
+  REGISTRO: regflotacombustible.azurecr.io
+  GRUPO: prod-nuevo
+  VNET: vmdb-prod-vnet
+  SUBRED: subred-docker-flota
+  PANEL: contenedor-flota-panel-test
+  SCORING: contenedor-flota-scoring-test
+  ETIQUETA: ${{ github.sha }}
+
 jobs:
   desplegar:
     runs-on: ubuntu-latest
-    environment: test
-    env:
-      REGISTRO: ${{ vars.ACR_SERVIDOR }}       # p. ej. regflotacombustible.azurecr.io
-      ETIQUETA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,12 +44,14 @@ jobs:
       - name: Iniciar sesión en Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Iniciar sesión en el registro de imágenes
-        run: az acr login --name "${REGISTRO%%.*}"
+        uses: azure/docker-login@v2
+        with:
+          login-server: ${{ env.REGISTRO }}
+          username: ${{ secrets.AZURE_REGISTRY_USERNAME }}
+          password: ${{ secrets.AZURE_REGISTRY_PASSWORD }}
 
       - name: Construir y subir las imágenes
         run: |
@@ -53,19 +60,64 @@ jobs:
           docker push "$REGISTRO/flota-panel:$ETIQUETA"
           docker push "$REGISTRO/flota-scoring:$ETIQUETA"
 
-      - name: Actualizar las Web Apps
+      - name: Contenedor del panel
+        env:
+          DB_USER: ${{ secrets.DB_USER_QAS }}
+          DB_PASS: ${{ secrets.DB_PASS_QAS }}
         run: |
-          az webapp config container set -g "${{ vars.AZ_GRUPO }}" -n "${{ vars.APP_PANEL }}" \
-            --container-image-name "$REGISTRO/flota-panel:$ETIQUETA"
-          az webapp config container set -g "${{ vars.AZ_GRUPO }}" -n "${{ vars.APP_SCORING }}" \
-            --container-image-name "$REGISTRO/flota-scoring:$ETIQUETA"
+          az container create \
+            --resource-group "$GRUPO" --name "$PANEL" \
+            --image "$REGISTRO/flota-panel:$ETIQUETA" \
+            --cpu 1 --memory 1.5 --os-type Linux --restart-policy Always \
+            --vnet "$VNET" --subnet "$SUBRED" --ports 8080 \
+            --registry-login-server "$REGISTRO" \
+            --registry-username "${{ secrets.AZURE_REGISTRY_USERNAME }}" \
+            --registry-password "${{ secrets.AZURE_REGISTRY_PASSWORD }}" \
+            --environment-variables \
+              PORT=8080 \
+              DB_SERVER=exalmar-rg-qas.database.windows.net \
+              DB_NAME=BD_TEL_FLOTA_PRD \
+              HORAS_SIN_DATOS_EN_VIVO=6 \
+            --secure-environment-variables \
+              DB_USER="$DB_USER" DB_PASS="$DB_PASS"
 
-      - name: Verificar que la API responde
+      - name: Contenedor del scoring
+        env:
+          DB_USER_INDICADORES: ${{ secrets.DB_USER_INDICADORES }}
+          DB_PASS_INDICADORES: ${{ secrets.DB_PASS_INDICADORES }}
+          DB_USER_QAS: ${{ secrets.DB_USER_QAS }}
+          DB_PASS_QAS: ${{ secrets.DB_PASS_QAS }}
         run: |
+          az container create \
+            --resource-group "$GRUPO" --name "$SCORING" \
+            --image "$REGISTRO/flota-scoring:$ETIQUETA" \
+            --cpu 1 --memory 2 --os-type Linux --restart-policy Always \
+            --vnet "$VNET" --subnet "$SUBRED" --ports 8000 \
+            --registry-login-server "$REGISTRO" \
+            --registry-username "${{ secrets.AZURE_REGISTRY_USERNAME }}" \
+            --registry-password "${{ secrets.AZURE_REGISTRY_PASSWORD }}" \
+            --environment-variables INTERVALO_MIN=5 PORT=8000 \
+            --secure-environment-variables \
+              DB_USER_INDICADORES="$DB_USER_INDICADORES" DB_PASS_INDICADORES="$DB_PASS_INDICADORES" \
+              DB_USER_QAS="$DB_USER_QAS" DB_PASS_QAS="$DB_PASS_QAS"
+
+      - name: Verificar que los dos contenedores arrancaron
+        run: |
+          # La IP es privada (VNet): GitHub no puede llamar a /api/salud, así que se revisa el estado y el log.
           for i in $(seq 1 20); do
-            codigo=$(curl -s -o /dev/null -w '%{http_code}' "https://${{ vars.APP_PANEL }}.azurewebsites.net/api/salud" || true)
-            # 401/302 = responde, pero pide iniciar sesión con la cuenta de Exalmar (correcto)
-            if [ "$codigo" = "200" ] || [ "$codigo" = "401" ] || [ "$codigo" = "302" ]; then echo "Responde ($codigo)"; exit 0; fi
-            echo "Intento $i: $codigo"; sleep 15
+            p=$(az container show -g "$GRUPO" -n "$PANEL"   --query instanceView.state -o tsv)
+            s=$(az container show -g "$GRUPO" -n "$SCORING" --query instanceView.state -o tsv)
+            echo "Intento $i: panel=$p scoring=$s"
+            if [ "$p" = "Running" ] && [ "$s" = "Running" ] && \
+               az container logs -g "$GRUPO" -n "$PANEL" | grep -q "API escuchando"; then
+              echo "IP privada del panel (para la regla de TI, puerto 8080):"
+              az container show -g "$GRUPO" -n "$PANEL" --query ipAddress.ip -o tsv
+              echo "--- Log del scoring ---"
+              az container logs -g "$GRUPO" -n "$SCORING" | tail -n 20
+              exit 0
+            fi
+            sleep 15
           done
-          echo "La API no respondió en 5 min"; exit 1
+          echo "--- Log del panel ---";   az container logs -g "$GRUPO" -n "$PANEL"   | tail -n 40
+          echo "--- Log del scoring ---"; az container logs -g "$GRUPO" -n "$SCORING" | tail -n 40
+          echo "Los contenedores no quedaron funcionando en 5 min"; exit 1
