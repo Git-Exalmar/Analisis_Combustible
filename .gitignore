@@ -12,7 +12,7 @@ node_modules/
 .vscode/
 
 # Datos y modelos generados localmente
-data/
+/data/
 modelos/*
 !modelos/actividad_v1.joblib
 *.parquet
